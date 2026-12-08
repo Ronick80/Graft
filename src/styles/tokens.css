@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+:root {
+  /* Typography & High-DPI scaling */
+  --ui-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Ubuntu, sans-serif;
+  --mono-font-family: "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace;
+  --ui-font-size: 14px;
+  --mono-font-size: 14px;
+
+  /* Base surfaces (Graft Dark default) */
+  --bg-canvas: #0f131a;
+  --bg-surface: #151b24;
+  --bg-elevated: #1c2430;
+  --bg-hover: #222c3a;
+  --bg-active: #273549;
+  --bg-selection: rgba(56, 189, 248, 0.16);
+  --border-subtle: #232d3b;
+  --border-strong: #334155;
+
+  /* Text */
+  --text-primary: #e5edf7;
+  --text-secondary: #9fb0c7;
+  --text-muted: #6c7f99;
+
+  /* Accents & Status */
+  --accent: #38bdf8;
+  --accent-strong: #0ea5e9;
+  --accent-contrast: #07131c;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --info: #818cf8;
+
+  /* Diff colors */
+  --diff-add-bg: rgba(52, 211, 153, 0.11);
+  --diff-add-gutter: rgba(52, 211, 153, 0.18);
+  --diff-add-word: rgba(52, 211, 153, 0.30);
+  --diff-del-bg: rgba(248, 113, 113, 0.12);
+  --diff-del-gutter: rgba(248, 113, 113, 0.20);
+  --diff-del-word: rgba(248, 113, 113, 0.32);
+  --diff-hunk-bg: #182231;
+  --diff-search-match: rgba(251, 191, 36, 0.28);
+  --diff-search-active: rgba(251, 191, 36, 0.62);
+
+  /* Graph 8-lane palette */
+  --graph-lane-0: #38bdf8;
+  --graph-lane-1: #34d399;
+  --graph-lane-2: #c084fc;
+  --graph-lane-3: #fb923c;
+  --graph-lane-4: #f472b6;
+  --graph-lane-5: #facc15;
+  --graph-lane-6: #2dd4bf;
+  --graph-lane-7: #818cf8;
+
+  /* Semantic syntax tokens (driven by Rust syntect classes) */
+  --tok-plain: #dce6f5;
+  --tok-kw: #c084fc;
+  --tok-str: #86efac;
+  --tok-cmt: #64748b;
+  --tok-ty: #38bdf8;
+  --tok-fn: #60a5fa;
+  --tok-num: #fb923c;
+  --tok-op: #94a3b8;
+  --tok-var: #e2e8f0;
+  --tok-const: #fbbf24;
+  --tok-tag: #f472b6;
+  --tok-attr: #7dd3fc;
+  --tok-meta: #a78bfa;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: calc(var(--ui-font-size) * 1.285);
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--ui-font-family);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+body {
+  font-size: 0.78rem;
+}
+
+.font-mono-code {
+  font-family: var(--mono-font-family);
+  font-size: var(--mono-font-size);
+}
+
+.selectable {
+  user-select: text;
+}
+
+/* Semantic syntax token classes */
+.tok-plain { color: var(--tok-plain); }
+.tok-kw { color: var(--tok-kw); }
+.tok-str { color: var(--tok-str); }
+.tok-cmt { color: var(--tok-cmt); font-style: italic; }
+.tok-ty { color: var(--tok-ty); }
+.tok-fn { color: var(--tok-fn); }
+.tok-num { color: var(--tok-num); }
+.tok-op { color: var(--tok-op); }
+.tok-var { color: var(--tok-var); }
+.tok-const { color: var(--tok-const); }
+.tok-tag { color: var(--tok-tag); }
+.tok-attr { color: var(--tok-attr); }
+.tok-meta { color: var(--tok-meta); }
+
+/* Thin, crisp scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Ensure xterm.js fills its container cleanly at any high-DPI / native WebView zoom */
+.graft-xterm-host .xterm {
+  width: 100%;
+  height: 100%;
+}
+.graft-xterm-host .xterm-viewport {
+  overflow-y: auto !important;
+}
