@@ -26,6 +26,7 @@
   import StashModal from './components/modals/StashModal.svelte';
   import WorktreeModal from './components/modals/WorktreeModal.svelte';
   import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
+  import PushModal from './components/modals/PushModal.svelte';
   import InteractiveRebaseModal from './components/rebase/InteractiveRebaseModal.svelte';
   import FileHistoryBlameModal from './components/history/FileHistoryBlameModal.svelte';
   import ReflogModal from './components/history/ReflogModal.svelte';
@@ -144,7 +145,17 @@
         gitExtensionsBinding: 'ctrl+up',
         when: () => graftStore.activeTab !== null,
         run: () => {
-          if (graftStore.activeTab) return graftStore.push(graftStore.activeTab);
+          if (graftStore.activeTab) return graftStore.smartPush(graftStore.activeTab);
+        },
+      }),
+      commandRegistry.register({
+        id: 'repo.pushOptions',
+        title: 'Push with Options & Tracking Setup...',
+        category: 'Remote',
+        scope: 'global',
+        when: () => graftStore.activeTab !== null,
+        run: () => {
+          graftStore.pushModalOpen = true;
         },
       }),
       commandRegistry.register({
@@ -388,6 +399,7 @@
       graftStore.stashModalOpen ||
       graftStore.worktreeModalOpen ||
       graftStore.remotesModalOpen ||
+      graftStore.pushModalOpen ||
       branchTagModal
     ) {
       return;
@@ -682,6 +694,7 @@
     <InteractiveRebaseModal tab={graftStore.activeTab} />
     <StashModal tab={graftStore.activeTab} />
     <WorktreeModal tab={graftStore.activeTab} />
+    <PushModal tab={graftStore.activeTab} />
     <ManageRemotesModal tab={graftStore.activeTab} />
     <FileHistoryBlameModal tab={graftStore.activeTab} />
     <ReflogModal tab={graftStore.activeTab} onOpenModal={(req) => (branchTagModal = req)} />

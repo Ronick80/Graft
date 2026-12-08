@@ -137,6 +137,7 @@ class GraftStore {
   stashModalOpen = $state(false);
   worktreeModalOpen = $state(false);
   remotesModalOpen = $state(false);
+  pushModalOpen = $state(false);
   errorBanner = $state<string | null>(null);
   toastMessage = $state<string | null>(null);
 
@@ -945,8 +946,8 @@ class GraftStore {
       forceWithLease?: boolean;
       pushTags?: boolean;
     },
-  ): Promise<void> {
-    await this.runWithBusy(tab, 'Pushing to remote…', async () => {
+  ): Promise<boolean> {
+    const ok = await this.runWithBusy(tab, 'Pushing to remote…', async () => {
       await api.pushRemote(
         tab.info.id,
         opts?.remote ?? null,
@@ -957,7 +958,23 @@ class GraftStore {
       );
       await this.refreshRepo(tab, { preserveSelection: true });
       this.notify('Push completed');
+      return true;
     });
+    return ok === true;
+  }
+
+  /**
+   * Smart Push: if the repo has no remotes or the current branch has no upstream tracking branch yet,
+   * opens the Git Extensions-style Push & Tracking Setup modal; otherwise pushes directly.
+   */
+  async smartPush(tab: RepoTabState): Promise<void> {
+    const needsSetup =
+      tab.remotes.length === 0 || !tab.workingStatus?.upstream || !tab.info.headRef;
+    if (needsSetup) {
+      this.pushModalOpen = true;
+      return;
+    }
+    await this.push(tab);
   }
 
   async respondAskpass(value: string | null): Promise<void> {

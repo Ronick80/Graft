@@ -186,13 +186,10 @@
         disabled={busy}
         class="flex items-center gap-1 rounded-l px-2.5 py-1 transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50"
         style="color: var(--text-primary); border: 1px solid var(--border-subtle);"
-        title="Push current branch"
-        onclick={() =>
-          graftStore.push(tab, {
-            setUpstream: !tab.workingStatus?.upstream && !!tab.info.headRef,
-            remote: !tab.workingStatus?.upstream ? tab.remotes[0]?.name ?? 'origin' : null,
-            branch: !tab.workingStatus?.upstream ? tab.info.headRef : null,
-          })}
+        title={tab.workingStatus?.upstream
+          ? `Push to ${tab.workingStatus.upstream}`
+          : 'Push & set up remote tracking…'}
+        onclick={() => graftStore.smartPush(tab)}
       >
         <ArrowUp size={13} style="color: var(--success);" />
         <span>Push</span>
@@ -219,25 +216,22 @@
       </button>
       {#if pushMenuOpen}
         <div
-          class="absolute right-0 top-full z-40 mt-1 w-52 rounded-md py-1 shadow-xl"
+          class="absolute right-0 top-full z-40 mt-1 w-56 rounded-md py-1 shadow-xl"
           style="background: var(--bg-surface); border: 1px solid var(--border-strong);"
         >
           <button
-            class="flex w-full items-center px-3 py-1.5 text-left text-xs hover:bg-[var(--bg-hover)]"
-            onclick={() => graftStore.push(tab)}
+            class="flex w-full items-center px-3 py-1.5 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
+            style="color: var(--accent);"
+            onclick={() => (graftStore.pushModalOpen = true)}
           >
-            Push
+            Push with Options…
           </button>
+          <div class="my-1 border-t" style="border-color: var(--border-subtle);"></div>
           <button
             class="flex w-full items-center px-3 py-1.5 text-left text-xs hover:bg-[var(--bg-hover)]"
-            onclick={() =>
-              graftStore.push(tab, {
-                setUpstream: true,
-                remote: tab.remotes[0]?.name ?? 'origin',
-                branch: tab.info.headRef,
-              })}
+            onclick={() => graftStore.smartPush(tab)}
           >
-            Push & Set Upstream (-u)
+            Push
           </button>
           <button
             class="flex w-full items-center px-3 py-1.5 text-left text-xs hover:bg-[var(--bg-hover)]"
