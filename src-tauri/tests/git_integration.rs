@@ -753,3 +753,61 @@ async fn test_file_history_follow_syntect_blame_reflog_and_rebase_plan() {
     assert!(todo.contains("drop deadbeef"));
     assert_eq!(msgs, vec!["Reworded message".to_string()]);
 }
+
+#[tokio::test]
+async fn test_manage_remotes_add_edit_rename_pushurl_and_upstream() {
+    let dir = setup_test_repo();
+    let root = dir.path();
+
+    let bare1 = tempfile::tempdir().unwrap();
+    git(bare1.path(), &["init", "--bare", "-b", "main"]);
+    let url1 = bare1.path().to_string_lossy().into_owned();
+
+    let bare2 = tempfile::tempdir().unwrap();
+    git(bare2.path(), &["init", "--bare", "-b", "main"]);
+    let url2 = bare2.path().to_string_lossy().into_owned();
+
+    // 1. Add remote with separate push URL
+    ops::add_remote(Some("r1"), root, "origin", &url1, Some(&url2), false, None)
+        .await
+        .unwrap();
+    let (remotes, _) = ops::list_remotes(Some("r1"), root).await.unwrap();
+    assert_eq!(remotes.len(), 1);
+    assert_eq!(remotes[0].name, "origin");
+    assert_eq!(remotes[0].fetch_url, url1);
+    assert_eq!(remotes[0].push_url, url2);
+
+    // 2. Rename remote & collapse push URL back to fetch URL
+    ops::update_remote(Some("r1"), root, "origin", "upstream", &url1, None)
+        .await
+        .unwrap();
+    let (remotes2, _) = ops::list_remotes(Some("r1"), root).await.unwrap();
+    assert_eq!(remotes2.len(), 1);
+    assert_eq!(remotes2[0].name, "upstream");
+    assert_eq!(remotes2[0].fetch_url, url1);
+    assert_eq!(remotes2[0].push_url, url1);
+
+    // 3. Push and test explicit upstream tracking set/unset
+    ops::push_remote(Some("r1"), root, Some("upstream"), Some("main"), false, false, false, None)
+        .await
+        .unwrap();
+    ops::fetch_remote(Some("r1"), root, Some("upstream"), true, None)
+        .await
+        .unwrap();
+    ops::set_branch_upstream(Some("r1"), root, "main", Some("upstream/main"))
+        .await
+        .unwrap();
+    let (status_tracked, _) = load_working_tree_status(Some("r1"), root).await.unwrap();
+    assert_eq!(status_tracked.upstream.as_deref(), Some("upstream/main"));
+
+    ops::set_branch_upstream(Some("r1"), root, "main", None)
+        .await
+        .unwrap();
+    let (status_untracked, _) = load_working_tree_status(Some("r1"), root).await.unwrap();
+    assert!(status_untracked.upstream.is_none());
+
+    // 4. Remove remote
+    ops::remove_remote(Some("r1"), root, "upstream").await.unwrap();
+    let (remotes3, _) = ops::list_remotes(Some("r1"), root).await.unwrap();
+    assert!(remotes3.is_empty());
+}

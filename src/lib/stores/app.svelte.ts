@@ -136,6 +136,7 @@ class GraftStore {
   interactiveRebaseBase = $state<string | null>(null);
   stashModalOpen = $state(false);
   worktreeModalOpen = $state(false);
+  remotesModalOpen = $state(false);
   errorBanner = $state<string | null>(null);
   toastMessage = $state<string | null>(null);
 
@@ -862,6 +863,68 @@ class GraftStore {
       await api.fetchRemote(tab.info.id, remote, prune);
       await this.refreshRepo(tab, { preserveSelection: true });
       this.notify('Fetch completed');
+    });
+  }
+
+  async addRemote(
+    tab: RepoTabState,
+    name: string,
+    url: string,
+    pushUrl: string | null = null,
+    fetchAfter = true,
+  ): Promise<boolean> {
+    const ok = await this.runWithBusy(
+      tab,
+      fetchAfter ? `Adding & fetching remote '${name}'…` : `Adding remote '${name}'…`,
+      async () => {
+        await api.addRemote(tab.info.id, name, url, pushUrl, fetchAfter);
+        await this.refreshRepo(tab, { preserveSelection: true });
+        this.notify(`Added remote '${name}'`);
+        return true;
+      },
+    );
+    return ok === true;
+  }
+
+  async updateRemote(
+    tab: RepoTabState,
+    oldName: string,
+    newName: string,
+    url: string,
+    pushUrl: string | null = null,
+  ): Promise<boolean> {
+    const ok = await this.runWithBusy(tab, `Saving remote '${newName}'…`, async () => {
+      await api.updateRemote(tab.info.id, oldName, newName, url, pushUrl);
+      await this.refreshRepo(tab, { preserveSelection: true });
+      this.notify(`Updated remote '${newName}'`);
+      return true;
+    });
+    return ok === true;
+  }
+
+  async removeRemote(tab: RepoTabState, name: string): Promise<boolean> {
+    const ok = await this.runWithBusy(tab, `Removing remote '${name}'…`, async () => {
+      await api.removeRemote(tab.info.id, name);
+      await this.refreshRepo(tab, { preserveSelection: true });
+      this.notify(`Removed remote '${name}'`);
+      return true;
+    });
+    return ok === true;
+  }
+
+  async setBranchUpstream(
+    tab: RepoTabState,
+    branchName: string,
+    upstream: string | null,
+  ): Promise<void> {
+    await this.runWithBusy(tab, 'Updating upstream tracking…', async () => {
+      await api.setBranchUpstream(tab.info.id, branchName, upstream);
+      await this.refreshRepo(tab, { preserveSelection: true });
+      this.notify(
+        upstream
+          ? `Branch '${branchName}' now tracks '${upstream}'`
+          : `Unset upstream for '${branchName}'`,
+      );
     });
   }
 

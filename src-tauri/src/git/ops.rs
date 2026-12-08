@@ -359,6 +359,132 @@ pub async fn list_remotes(
     Ok((remotes, out.log_entry))
 }
 
+pub async fn add_remote(
+    repo_id: Option<&str>,
+    cwd: &Path,
+    name: &str,
+    url: &str,
+    push_url: Option<&str>,
+    fetch_after: bool,
+    askpass: Option<&AskpassEnv>,
+) -> GraftResult<Vec<GitCommandLogEntry>> {
+    let clean_name = name.trim();
+    let clean_url = url.trim();
+    if clean_name.is_empty() || clean_url.is_empty() {
+        return Err(GraftError::Other(
+            "Remote name and URL are required".into(),
+        ));
+    }
+
+    let mut logs = Vec::new();
+    let (_, add_log) =
+        run_mutating_git(repo_id, cwd, &["remote", "add", clean_name, clean_url], None).await?;
+    logs.push(add_log);
+
+    if let Some(pu) = push_url.map(str::trim).filter(|s| !s.is_empty() && *s != clean_url) {
+        let (_, push_log) = run_mutating_git(
+            repo_id,
+            cwd,
+            &["remote", "set-url", "--push", clean_name, pu],
+            None,
+        )
+        .await?;
+        logs.push(push_log);
+    }
+
+    if fetch_after {
+        let fetch_log = fetch_remote(repo_id, cwd, Some(clean_name), true, askpass).await?;
+        logs.push(fetch_log);
+    }
+
+    Ok(logs)
+}
+
+pub async fn update_remote(
+    repo_id: Option<&str>,
+    cwd: &Path,
+    old_name: &str,
+    new_name: &str,
+    url: &str,
+    push_url: Option<&str>,
+) -> GraftResult<Vec<GitCommandLogEntry>> {
+    let clean_old = old_name.trim();
+    let clean_new = new_name.trim();
+    let clean_url = url.trim();
+    if clean_old.is_empty() || clean_new.is_empty() || clean_url.is_empty() {
+        return Err(GraftError::Other(
+            "Remote name and URL cannot be empty".into(),
+        ));
+    }
+
+    let mut logs = Vec::new();
+    let effective_name = if clean_old != clean_new {
+        let (_, ren_log) =
+            run_mutating_git(repo_id, cwd, &["remote", "rename", clean_old, clean_new], None)
+                .await?;
+        logs.push(ren_log);
+        clean_new
+    } else {
+        clean_old
+    };
+
+    let (_, url_log) = run_mutating_git(
+        repo_id,
+        cwd,
+        &["remote", "set-url", effective_name, clean_url],
+        None,
+    )
+    .await?;
+    logs.push(url_log);
+
+    let push_key = format!("remote.{effective_name}.pushurl");
+    if let Some(pu) = push_url.map(str::trim).filter(|s| !s.is_empty() && *s != clean_url) {
+        let (_, pu_log) = run_mutating_git(
+            repo_id,
+            cwd,
+            &["remote", "set-url", "--push", effective_name, pu],
+            None,
+        )
+        .await?;
+        logs.push(pu_log);
+    } else {
+        // Clear any previous separate pushurl so push defaults back to the fetch URL
+        let _ =
+            run_git_allow_failure(repo_id, cwd, &["config", "--unset-all", &push_key], false).await;
+    }
+
+    Ok(logs)
+}
+
+pub async fn remove_remote(
+    repo_id: Option<&str>,
+    cwd: &Path,
+    name: &str,
+) -> GraftResult<GitCommandLogEntry> {
+    let (_, log) = run_mutating_git(repo_id, cwd, &["remote", "remove", name.trim()], None).await?;
+    Ok(log)
+}
+
+pub async fn set_branch_upstream(
+    repo_id: Option<&str>,
+    cwd: &Path,
+    branch_name: &str,
+    upstream: Option<&str>,
+) -> GraftResult<GitCommandLogEntry> {
+    let clean_branch = branch_name.trim();
+    if let Some(up) = upstream.map(str::trim).filter(|s| !s.is_empty()) {
+        let flag = format!("--set-upstream-to={up}");
+        let (_, log) =
+            run_mutating_git(repo_id, cwd, &["branch", &flag, clean_branch], None).await?;
+        Ok(log)
+    } else {
+        let (_, log) =
+            run_mutating_git(repo_id, cwd, &["branch", "--unset-upstream", clean_branch], None)
+                .await?;
+        Ok(log)
+    }
+}
+
 pub async fn fetch_remote(
     repo_id: Option<&str>,
     cwd: &Path,

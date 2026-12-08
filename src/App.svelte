@@ -25,6 +25,7 @@
   import CloneInitModal from './components/modals/CloneInitModal.svelte';
   import StashModal from './components/modals/StashModal.svelte';
   import WorktreeModal from './components/modals/WorktreeModal.svelte';
+  import ManageRemotesModal from './components/modals/ManageRemotesModal.svelte';
   import InteractiveRebaseModal from './components/rebase/InteractiveRebaseModal.svelte';
   import FileHistoryBlameModal from './components/history/FileHistoryBlameModal.svelte';
   import ReflogModal from './components/history/ReflogModal.svelte';
@@ -99,6 +100,16 @@
         when: () => graftStore.activeTab !== null,
         run: () => {
           if (graftStore.activeTab) return graftStore.refreshRepo(graftStore.activeTab);
+        },
+      }),
+      commandRegistry.register({
+        id: 'repo.manageRemotes',
+        title: 'Manage Remote Repositories...',
+        category: 'Remote',
+        scope: 'global',
+        when: () => graftStore.activeTab !== null,
+        run: () => {
+          graftStore.remotesModalOpen = true;
         },
       }),
       commandRegistry.register({
@@ -376,6 +387,7 @@
       graftStore.reflogOpen ||
       graftStore.stashModalOpen ||
       graftStore.worktreeModalOpen ||
+      graftStore.remotesModalOpen ||
       branchTagModal
     ) {
       return;
@@ -670,6 +682,7 @@
     <InteractiveRebaseModal tab={graftStore.activeTab} />
     <StashModal tab={graftStore.activeTab} />
     <WorktreeModal tab={graftStore.activeTab} />
+    <ManageRemotesModal tab={graftStore.activeTab} />
     <FileHistoryBlameModal tab={graftStore.activeTab} />
     <ReflogModal tab={graftStore.activeTab} onOpenModal={(req) => (branchTagModal = req)} />
   {/if}

@@ -249,69 +249,101 @@
 
     <!-- Remote Branches -->
     <div class="mb-2">
-      <button
-        class="flex w-full items-center gap-1 rounded px-1.5 py-1 text-[0.72rem] font-semibold uppercase tracking-wide hover:bg-[var(--bg-hover)]"
-        style="color: var(--text-muted);"
-        onclick={() => (openRemote = !openRemote)}
-      >
-        {#if openRemote}
-          <ChevronDown size={13} />
-        {:else}
-          <ChevronRight size={13} />
-        {/if}
-        <span>Remotes</span>
-        <span class="ml-auto text-[0.65rem] font-normal">
-          {tab.refs?.remoteBranches.length ?? 0}
-        </span>
-      </button>
+      <div class="flex items-center gap-1 rounded px-1.5 py-1 hover:bg-[var(--bg-hover)]">
+        <button
+          class="flex min-w-0 flex-1 items-center gap-1 text-[0.72rem] font-semibold uppercase tracking-wide"
+          style="color: var(--text-muted);"
+          onclick={() => (openRemote = !openRemote)}
+        >
+          {#if openRemote}
+            <ChevronDown size={13} />
+          {:else}
+            <ChevronRight size={13} />
+          {/if}
+          <span>Remotes</span>
+          <span class="ml-auto text-[0.65rem] font-normal">
+            {tab.remotes.length}
+          </span>
+        </button>
+        <button
+          class="rounded p-0.5 hover:bg-[var(--bg-active)]"
+          style="color: var(--accent);"
+          title="Manage Remote Repositories"
+          onclick={() => (graftStore.remotesModalOpen = true)}
+        >
+          <Plus size={12} />
+        </button>
+      </div>
 
       {#if openRemote}
         <div class="mt-0.5 space-y-1.5">
-          {#each remoteGroups as [remoteName, branches] (remoteName)}
-            <div>
-              <div
-                class="flex items-center gap-1.5 px-2 py-0.5 text-[0.72rem] font-medium"
-                style="color: var(--text-muted);"
-              >
-                <Cloud size={12} />
-                <span>{remoteName}</span>
-              </div>
-              <div class="space-y-0.5 pl-2">
-                {#each branches as branch (branch.fullName)}
-                  {@const isFiltered = tab.filter.refName === branch.fullName}
-                  {@const displayName = branch.shortName.startsWith(remoteName + '/')
-                    ? branch.shortName.slice(remoteName.length + 1)
-                    : branch.shortName}
-                  <div
-                    role="button"
-                    tabindex="0"
-                    class="group flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 transition-colors hover:bg-[var(--bg-hover)]"
-                    style="
-                      background: {isFiltered ? 'var(--bg-selection)' : 'transparent'};
-                      color: var(--text-secondary);
-                    "
-                    onclick={() => handleJump(branch)}
-                    ondblclick={() => checkoutRemoteBranch(branch, remoteName)}
-                    onkeydown={(e) => e.key === 'Enter' && handleJump(branch)}
-                    title="{branch.shortName} — Double-click to checkout tracking branch"
+          {#if tab.remotes.length === 0 && remoteGroups.length === 0}
+            <button
+              class="w-full rounded px-2 py-1 text-left text-[0.72rem] italic hover:bg-[var(--bg-hover)]"
+              style="color: var(--text-muted);"
+              onclick={() => (graftStore.remotesModalOpen = true)}
+            >
+              + Configure a remote repository…
+            </button>
+          {:else}
+            {#each tab.remotes as rem (rem.name)}
+              {@const branches = remoteGroups.find(([n]) => n === rem.name)?.[1] ?? []}
+              <div>
+                <div
+                  class="group flex items-center justify-between gap-1.5 rounded px-2 py-0.5 text-[0.72rem] font-medium hover:bg-[var(--bg-hover)]"
+                  style="color: var(--text-muted);"
+                  title={rem.fetchUrl}
+                >
+                  <span class="flex min-w-0 items-center gap-1.5">
+                    <Cloud size={12} />
+                    <span class="truncate">{rem.name}</span>
+                  </span>
+                  <button
+                    class="rounded p-0.5 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--bg-active)]"
+                    style="color: var(--text-secondary);"
+                    title="Edit remote '{rem.name}'"
+                    onclick={() => (graftStore.remotesModalOpen = true)}
                   >
-                    <GitBranch size={12} style="color: var(--info);" />
-                    <span class="min-w-0 flex-1 truncate">{displayName}</span>
-                    <button
-                      class="rounded p-0.5 transition-opacity {isFiltered
-                        ? 'opacity-100'
-                        : 'opacity-0 group-hover:opacity-80'} hover:bg-[var(--bg-active)]"
-                      style="color: {isFiltered ? 'var(--accent)' : 'var(--text-muted)'};"
-                      title={isFiltered ? 'Clear branch filter' : 'Filter graph to this branch'}
-                      onclick={(e) => toggleFilterRef(branch, e)}
+                    <Pencil size={11} />
+                  </button>
+                </div>
+                <div class="space-y-0.5 pl-2">
+                  {#each branches as branch (branch.fullName)}
+                    {@const isFiltered = tab.filter.refName === branch.fullName}
+                    {@const displayName = branch.shortName.startsWith(rem.name + '/')
+                      ? branch.shortName.slice(rem.name.length + 1)
+                      : branch.shortName}
+                    <div
+                      role="button"
+                      tabindex="0"
+                      class="group flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 transition-colors hover:bg-[var(--bg-hover)]"
+                      style="
+                        background: {isFiltered ? 'var(--bg-selection)' : 'transparent'};
+                        color: var(--text-secondary);
+                      "
+                      onclick={() => handleJump(branch)}
+                      ondblclick={() => checkoutRemoteBranch(branch, rem.name)}
+                      onkeydown={(e) => e.key === 'Enter' && handleJump(branch)}
+                      title="{branch.shortName} — Double-click to checkout tracking branch"
                     >
-                      <Filter size={11} />
-                    </button>
-                  </div>
-                {/each}
+                      <GitBranch size={12} style="color: var(--info);" />
+                      <span class="min-w-0 flex-1 truncate">{displayName}</span>
+                      <button
+                        class="rounded p-0.5 transition-opacity {isFiltered
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-80'} hover:bg-[var(--bg-active)]"
+                        style="color: {isFiltered ? 'var(--accent)' : 'var(--text-muted)'};"
+                        title={isFiltered ? 'Clear branch filter' : 'Filter graph to this branch'}
+                        onclick={(e) => toggleFilterRef(branch, e)}
+                      >
+                        <Filter size={11} />
+                      </button>
+                    </div>
+                  {/each}
+                </div>
               </div>
-            </div>
-          {/each}
+            {/each}
+          {/if}
         </div>
       {/if}
     </div>

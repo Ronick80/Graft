@@ -5,6 +5,7 @@
     ArrowUp,
     ChevronDown,
     Clock,
+    Cloud,
     Download,
     FileDiff as FileDiffIcon,
     GitBranchPlus,
@@ -100,6 +101,20 @@
         <span>{tab.busyMessage}</span>
       </div>
     {/if}
+
+    <button
+      disabled={busy}
+      class="flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-50"
+      style="
+        color: {tab.remotes.length === 0 ? 'var(--accent)' : 'var(--text-secondary)'};
+        border: 1px solid {tab.remotes.length === 0 ? 'var(--accent)' : 'var(--border-subtle)'};
+      "
+      title="Manage Remote Repositories (Add / Edit / Remove)"
+      onclick={() => (graftStore.remotesModalOpen = true)}
+    >
+      <Cloud size={13} />
+      <span>{tab.remotes.length === 0 ? 'Add Remote' : 'Remotes'}</span>
+    </button>
 
     <button
       disabled={busy}

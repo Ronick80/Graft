@@ -647,6 +647,101 @@ pub async fn list_remotes(
 }
 
 #[tauri::command]
+pub async fn add_remote(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repo_id: String,
+    name: String,
+    url: String,
+    push_url: Option<String>,
+    fetch_after: bool,
+) -> GraftResult<()> {
+    let session = state.sessions.get(&repo_id).await?;
+    let _guard = session.write_lock.lock().await;
+    let askpass = if fetch_after {
+        AskpassEnv::start(app.clone(), state.askpass.clone()).await.ok()
+    } else {
+        None
+    };
+    let logs = ops::add_remote(
+        Some(&repo_id),
+        &session.path,
+        &name,
+        &url,
+        push_url.as_deref(),
+        fetch_after,
+        askpass.as_ref(),
+    )
+    .await?;
+    for l in logs {
+        record_log(&app, Some(&session), l).await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn update_remote(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repo_id: String,
+    old_name: String,
+    new_name: String,
+    url: String,
+    push_url: Option<String>,
+) -> GraftResult<()> {
+    let session = state.sessions.get(&repo_id).await?;
+    let _guard = session.write_lock.lock().await;
+    let logs = ops::update_remote(
+        Some(&repo_id),
+        &session.path,
+        &old_name,
+        &new_name,
+        &url,
+        push_url.as_deref(),
+    )
+    .await?;
+    for l in logs {
+        record_log(&app, Some(&session), l).await;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn remove_remote(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repo_id: String,
+    name: String,
+) -> GraftResult<()> {
+    let session = state.sessions.get(&repo_id).await?;
+    let _guard = session.write_lock.lock().await;
+    let log = ops::remove_remote(Some(&repo_id), &session.path, &name).await?;
+    record_log(&app, Some(&session), log).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_branch_upstream(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    repo_id: String,
+    branch_name: String,
+    upstream: Option<String>,
+) -> GraftResult<()> {
+    let session = state.sessions.get(&repo_id).await?;
+    let _guard = session.write_lock.lock().await;
+    let log = ops::set_branch_upstream(
+        Some(&repo_id),
+        &session.path,
+        &branch_name,
+        upstream.as_deref(),
+    )
+    .await?;
+    record_log(&app, Some(&session), log).await;
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn fetch_remote(
     app: AppHandle,
     state: State<'_, AppState>,

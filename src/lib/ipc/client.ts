@@ -564,6 +564,23 @@ export const api = {
   deleteTag: (repoId: string, name: string) => invoke<void>('delete_tag', { repoId, name }),
 
   listRemotes: (repoId: string) => invoke<RemoteItem[]>('list_remotes', { repoId }),
+  addRemote: (
+    repoId: string,
+    name: string,
+    url: string,
+    pushUrl: string | null = null,
+    fetchAfter = true,
+  ) => invoke<void>('add_remote', { repoId, name, url, pushUrl, fetchAfter }),
+  updateRemote: (
+    repoId: string,
+    oldName: string,
+    newName: string,
+    url: string,
+    pushUrl: string | null = null,
+  ) => invoke<void>('update_remote', { repoId, oldName, newName, url, pushUrl }),
+  removeRemote: (repoId: string, name: string) => invoke<void>('remove_remote', { repoId, name }),
+  setBranchUpstream: (repoId: string, branchName: string, upstream: string | null) =>
+    invoke<void>('set_branch_upstream', { repoId, branchName, upstream }),
   fetchRemote: (repoId: string, remote: string | null = null, prune = true) =>
     invoke<void>('fetch_remote', { repoId, remote, prune }),
   pullRemote: (
