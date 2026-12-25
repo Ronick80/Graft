@@ -1,15 +1,31 @@
 <script lang="ts">
-  import { Check, Copy, ExternalLink, Minus, Plus, RotateCcw } from '@lucide/svelte';
+  import {
+    Check,
+    ChevronDown,
+    Copy,
+    ExternalLink,
+    FileDiff as FileDiffIcon,
+    Minus,
+    Plus,
+    RotateCcw,
+    ScrollText,
+    Terminal,
+    Trash2,
+    X,
+  } from '@lucide/svelte';
   import type { WorkingFileEntry } from '../../lib/ipc/client';
   import { graftStore, type RepoTabState } from '../../lib/stores/app.svelte';
   import { formatAbsoluteTime } from '../../lib/utils/format';
   import FileTreeList, { type DisplayFileItem } from '../common/FileTreeList.svelte';
+  import GitCommandLog from '../terminal/GitCommandLog.svelte';
+  import XtermPane from '../terminal/XtermPane.svelte';
   import ConflictResolver from './ConflictResolver.svelte';
   import DiffViewer from './DiffViewer.svelte';
 
   let { tab }: { tab: RepoTabState } = $props();
 
   let copiedHash = $state(false);
+  let shellMenuOpen = $state(false);
   let diffViewerRef = $state<{ openSearch: () => void } | null>(null);
   let selectedPaths = $state<string[]>([]);
 
@@ -64,8 +80,21 @@
     selectedPaths = [];
   });
 
+  // Lazy-spawn a default terminal tab only when user switches to the Terminal tab for a repo
+  $effect(() => {
+    if (
+      tab.viewMode === 'history' &&
+      graftStore.detailTab === 'terminal' &&
+      tab.terminals.length === 0
+    ) {
+      graftStore.ensureTerminalTab(tab);
+    }
+  });
+
   export function focusDiffSearch() {
-    diffViewerRef?.openSearch();
+    if (graftStore.detailTab === 'diff') {
+      diffViewerRef?.openSearch();
+    }
   }
 
   async function copyHash(hash: string) {
@@ -109,11 +138,172 @@
   }
 </script>
 
+<svelte:window onclick={() => (shellMenuOpen = false)} />
+
 <section
-  class="flex h-full min-h-0 flex-1 overflow-hidden border-t"
+  class="flex h-full min-h-0 flex-1 flex-col overflow-hidden border-t"
   style="background: var(--bg-surface); border-color: var(--border-strong);"
 >
-  {#if synthetic !== null && syntheticArea !== null}
+  <!-- Git Extensions-style Detail Panel Tabs: Diff | Terminal | Git Command Log -->
+  <div
+    class="flex h-8 shrink-0 items-center justify-between gap-2 border-b px-2 text-xs select-none"
+    style="background: var(--bg-elevated); border-color: var(--border-subtle);"
+  >
+    <div class="flex h-full min-w-0 items-center gap-0.5">
+      <button
+        role="tab"
+        aria-selected={graftStore.detailTab === 'diff'}
+        class="flex h-full items-center gap-1.5 px-3 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+        style="
+          background: {graftStore.detailTab === 'diff' ? 'var(--bg-surface)' : 'transparent'};
+          color: {graftStore.detailTab === 'diff' ? 'var(--accent)' : 'var(--text-secondary)'};
+          border-bottom: 2px solid {graftStore.detailTab === 'diff' ? 'var(--accent)' : 'transparent'};
+        "
+        onclick={() => graftStore.setDetailTab('diff')}
+      >
+        <FileDiffIcon size={13} />
+        <span>Diff</span>
+      </button>
+
+      <button
+        role="tab"
+        aria-selected={graftStore.detailTab === 'terminal'}
+        class="flex h-full items-center gap-1.5 px-3 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+        style="
+          background: {graftStore.detailTab === 'terminal' ? 'var(--bg-surface)' : 'transparent'};
+          color: {graftStore.detailTab === 'terminal' ? 'var(--accent)' : 'var(--text-secondary)'};
+          border-bottom: 2px solid {graftStore.detailTab === 'terminal' ? 'var(--accent)' : 'transparent'};
+        "
+        onclick={() => graftStore.setDetailTab('terminal')}
+      >
+        <Terminal size={13} />
+        <span>Terminal</span>
+      </button>
+
+      <button
+        role="tab"
+        aria-selected={graftStore.detailTab === 'log'}
+        class="flex h-full items-center gap-1.5 px-3 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+        style="
+          background: {graftStore.detailTab === 'log' ? 'var(--bg-surface)' : 'transparent'};
+          color: {graftStore.detailTab === 'log' ? 'var(--accent)' : 'var(--text-secondary)'};
+          border-bottom: 2px solid {graftStore.detailTab === 'log' ? 'var(--accent)' : 'transparent'};
+        "
+        onclick={() => graftStore.setDetailTab('log')}
+      >
+        <ScrollText size={13} />
+        <span>Git Command Log</span>
+        <span
+          class="rounded px-1 py-0.2 text-[0.65rem]"
+          style="background: var(--bg-canvas); color: var(--text-muted);"
+        >
+          {tab.commandLog.length}
+        </span>
+      </button>
+
+      <!-- Per-Repo Terminal Sub-Tabs -->
+      {#if graftStore.detailTab === 'terminal'}
+        <div class="mx-1.5 h-4 w-px shrink-0" style="background: var(--border-subtle);"></div>
+        <div class="flex min-w-0 items-center gap-1 overflow-x-auto">
+          {#each tab.terminals as term, idx (term.id)}
+            {@const active = tab.activeTerminalId === term.id}
+            <div
+              role="tab"
+              tabindex="0"
+              aria-selected={active}
+              class="flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2 text-[0.72rem]"
+              style="
+                background: {active ? 'var(--bg-canvas)' : 'transparent'};
+                color: {active ? 'var(--text-primary)' : 'var(--text-secondary)'};
+                border: 1px solid {active ? 'var(--border-strong)' : 'transparent'};
+              "
+              onclick={() => (tab.activeTerminalId = term.id)}
+              onkeydown={(e) => e.key === 'Enter' && (tab.activeTerminalId = term.id)}
+            >
+              <span>{term.title} {tab.terminals.length > 1 ? `#${idx + 1}` : ''}</span>
+              {#if term.exited}
+                <span class="text-[0.65rem]" style="color: var(--warning);">(exited)</span>
+              {/if}
+              <button
+                class="rounded p-0.5 opacity-60 hover:bg-[var(--bg-hover)] hover:opacity-100"
+                title="Close terminal"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  graftStore.closeTerminalTab(tab, term.id);
+                }}
+              >
+                <X size={11} />
+              </button>
+            </div>
+          {/each}
+        </div>
+
+        <!-- New Terminal + Shell Picker (kept outside overflow-x-auto so dropdown is never clipped) -->
+        <div class="relative flex shrink-0 items-center">
+            <button
+              class="flex h-6 items-center rounded-l px-1.5 hover:bg-[var(--bg-hover)]"
+              style="color: var(--text-secondary);"
+              title="New Terminal (Ctrl+Shift+T)"
+              onclick={() => graftStore.createTerminalTab(tab)}
+            >
+              <Plus size={13} />
+            </button>
+            {#if graftStore.shells.length > 1}
+              <button
+                class="flex h-6 items-center rounded-r px-1 hover:bg-[var(--bg-hover)]"
+                style="color: var(--text-muted);"
+                title="Choose shell profile"
+                onclick={(e) => {
+                  e.stopPropagation();
+                  shellMenuOpen = !shellMenuOpen;
+                }}
+              >
+                <ChevronDown size={11} />
+              </button>
+              {#if shellMenuOpen}
+                <div
+                  class="absolute left-0 top-full z-50 mt-1 w-48 rounded-md py-1 shadow-xl"
+                  style="background: var(--bg-surface); border: 1px solid var(--border-strong);"
+                >
+                  {#each graftStore.shells as sh (sh.id)}
+                    <button
+                      class="flex w-full items-center justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--bg-hover)]"
+                      onclick={() => {
+                        shellMenuOpen = false;
+                        graftStore.createTerminalTab(tab, sh.id);
+                      }}
+                    >
+                      <span>{sh.name}</span>
+                      {#if sh.isDefault}
+                        <span class="text-[0.65rem]" style="color: var(--accent);">default</span>
+                      {/if}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+            {/if}
+        </div>
+      {/if}
+    </div>
+
+    <div class="flex shrink-0 items-center gap-1">
+      {#if graftStore.detailTab === 'log'}
+        <button
+          class="flex items-center gap-1 rounded px-2 py-0.5 text-[0.72rem] hover:bg-[var(--bg-hover)]"
+          style="color: var(--text-secondary);"
+          onclick={() => graftStore.clearActiveCommandLog()}
+        >
+          <Trash2 size={12} />
+          <span>Clear</span>
+        </button>
+      {/if}
+    </div>
+  </div>
+
+  <!-- Tab Body -->
+  <div class="relative flex min-h-0 flex-1 overflow-hidden">
+    {#if graftStore.detailTab === 'diff'}
+      {#if synthetic !== null && syntheticArea !== null}
     <!-- Synthetic Working Directory / Commit Index Tree Inspector -->
     <div
       class="flex w-96 max-w-[44%] shrink-0 flex-col border-r"
@@ -349,5 +539,23 @@
     </div>
 
     <DiffViewer bind:this={diffViewerRef} {tab} />
-  {/if}
+      {/if}
+    {:else if graftStore.detailTab === 'log'}
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <GitCommandLog {tab} embedded={true} />
+      </div>
+    {/if}
+
+    <!-- Keep spawned xterm instances alive per repo tab across tab & view switches -->
+    {#each graftStore.tabs as repoTab (repoTab.info.id)}
+      {#each repoTab.terminals as term (term.id)}
+        {@const showThis =
+          tab.viewMode === 'history' &&
+          graftStore.detailTab === 'terminal' &&
+          graftStore.activeTabId === repoTab.info.id &&
+          repoTab.activeTerminalId === term.id}
+        <XtermPane repoId={repoTab.info.id} {term} visible={showThis} />
+      {/each}
+    {/each}
+  </div>
 </section>

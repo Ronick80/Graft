@@ -20,7 +20,6 @@
   import CommitGraph from './components/graph/CommitGraph.svelte';
   import CommitDetailPanel from './components/diff/CommitDetailPanel.svelte';
   import WorkingTreeView from './components/staging/WorkingTreeView.svelte';
-  import BottomDrawer from './components/terminal/BottomDrawer.svelte';
   import AskpassModal from './components/modals/AskpassModal.svelte';
   import CloneInitModal from './components/modals/CloneInitModal.svelte';
   import StashModal from './components/modals/StashModal.svelte';
@@ -39,7 +38,7 @@
   let workspaceEl = $state<HTMLDivElement | null>(null);
   let mainPaneEl = $state<HTMLDivElement | null>(null);
 
-  let dragging = $state<'sidebar' | 'detail' | 'drawer' | null>(null);
+  let dragging = $state<'sidebar' | 'detail' | null>(null);
   let branchTagModal = $state<BranchTagModalRequest>(null);
 
   onMount(() => {
@@ -267,12 +266,13 @@
       }),
       commandRegistry.register({
         id: 'view.toggleTerminal',
-        title: 'Toggle Embedded Terminal Drawer',
+        title: 'Toggle Embedded Terminal Tab',
         category: 'Terminal',
         scope: 'global',
         defaultBinding: 'ctrl+`',
+        when: () => graftStore.activeTab !== null,
         run: () => {
-          graftStore.openBottomDrawer();
+          graftStore.toggleTerminalTab();
         },
       }),
       commandRegistry.register({
@@ -284,19 +284,19 @@
         when: () => graftStore.activeTab !== null,
         run: () => {
           if (graftStore.activeTab) {
-            graftStore.bottomDrawerTab = 'terminal';
-            graftStore.bottomDrawerOpen = true;
+            graftStore.setDetailTab('terminal');
             graftStore.createTerminalTab(graftStore.activeTab);
           }
         },
       }),
       commandRegistry.register({
         id: 'view.openCommandLog',
-        title: 'Open Git Command Log',
+        title: 'Open Git Command Log Tab',
         category: 'View',
         scope: 'global',
+        when: () => graftStore.activeTab !== null,
         run: () => {
-          graftStore.openBottomDrawer('log');
+          graftStore.setDetailTab('log');
         },
       }),
       commandRegistry.register({
@@ -453,10 +453,6 @@
       const fromBottom = rect.bottom - e.clientY;
       const ratio = fromBottom / Math.max(1, rect.height);
       graftStore.detailHeightRatio = Math.max(0.2, Math.min(0.75, ratio));
-    } else if (dragging === 'drawer') {
-      const fromBottom = window.innerHeight - e.clientY;
-      const maxH = Math.max(300, Math.round(window.innerHeight * 0.75));
-      graftStore.bottomDrawerHeight = Math.max(120, Math.min(maxH, Math.round(fromBottom)));
     }
   }
 
@@ -528,30 +524,35 @@
 
       {#if tab.viewMode === 'changes'}
         <WorkingTreeView bind:this={workingTreeRef} {tab} />
-      {:else}
-        <div bind:this={mainPaneEl} class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div
-            class="min-h-0 overflow-hidden"
-            style="flex: {1 - graftStore.detailHeightRatio} 1 0%;"
-          >
-            <CommitGraph {tab} onOpenModal={(req) => (branchTagModal = req)} />
-          </div>
-
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div
-            class="h-1 shrink-0 cursor-row-resize transition-colors hover:bg-[var(--accent)]"
-            style="background: var(--border-subtle);"
-            onpointerdown={() => (dragging = 'detail')}
-          ></div>
-
-          <div
-            class="flex min-h-0 overflow-hidden"
-            style="flex: {graftStore.detailHeightRatio} 1 0%;"
-          >
-            <CommitDetailPanel bind:this={detailPanelRef} {tab} />
-          </div>
-        </div>
       {/if}
+
+      <!-- Keep History pane mounted so embedded PTY/ConPTY terminals persist across view switches -->
+      <div
+        bind:this={mainPaneEl}
+        class="min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        style="display: {tab.viewMode === 'changes' ? 'none' : 'flex'};"
+      >
+        <div
+          class="min-h-0 overflow-hidden"
+          style="flex: {1 - graftStore.detailHeightRatio} 1 0%;"
+        >
+          <CommitGraph {tab} onOpenModal={(req) => (branchTagModal = req)} />
+        </div>
+
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="h-1 shrink-0 cursor-row-resize transition-colors hover:bg-[var(--accent)]"
+          style="background: var(--border-subtle);"
+          onpointerdown={() => (dragging = 'detail')}
+        ></div>
+
+        <div
+          class="flex min-h-0 overflow-hidden"
+          style="flex: {graftStore.detailHeightRatio} 1 0%;"
+        >
+          <CommitDetailPanel bind:this={detailPanelRef} {tab} />
+        </div>
+      </div>
     {:else}
       <!-- Welcome / Empty State -->
       <div class="flex flex-1 flex-col items-center justify-center p-8 text-center">
@@ -628,17 +629,6 @@
       </div>
     {/if}
   </div>
-
-  <!-- Collapsible Bottom Drawer: Embedded ConPTY/PTY Terminal + Git Command Log -->
-  {#if graftStore.bottomDrawerOpen}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-      class="h-1 shrink-0 cursor-row-resize transition-colors hover:bg-[var(--accent)]"
-      style="background: var(--border-subtle);"
-      onpointerdown={() => (dragging = 'drawer')}
-    ></div>
-  {/if}
-  <BottomDrawer tab={graftStore.activeTab} />
 
   <!-- Status Bar -->
   <footer

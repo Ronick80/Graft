@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CheckCircle2, Trash2, X, XCircle, Terminal } from '@lucide/svelte';
+  import { CheckCircle2, Trash2, XCircle, Terminal } from '@lucide/svelte';
   import { graftStore, type RepoTabState } from '../../lib/stores/app.svelte';
   import { formatDuration } from '../../lib/utils/format';
 
@@ -33,16 +33,6 @@
         >
           <Trash2 size={12} />
           <span>Clear</span>
-        </button>
-        <button
-          class="rounded p-1 hover:bg-[var(--bg-hover)]"
-          style="color: var(--text-secondary);"
-          onclick={() => {
-            graftStore.bottomDrawerOpen = false;
-            graftStore.persistSession();
-          }}
-        >
-          <X size={13} />
         </button>
       </div>
     </div>

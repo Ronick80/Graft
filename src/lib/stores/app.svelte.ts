@@ -33,6 +33,8 @@ import {
   type ThemeDefinition,
 } from '../../styles/themes/builtin';
 
+export type DetailPanelTab = 'diff' | 'terminal' | 'log';
+
 export interface SelectedWorkingFile {
   entry: WorkingFileEntry;
   area: 'staged' | 'unstaged';
@@ -114,9 +116,7 @@ class GraftStore {
   sidebarOpen = $state(true);
   sidebarWidth = $state(280);
   detailHeightRatio = $state(0.42);
-  bottomDrawerOpen = $state(false);
-  bottomDrawerTab = $state<'terminal' | 'log'>('terminal');
-  bottomDrawerHeight = $state(250);
+  detailTab = $state<DetailPanelTab>('diff');
   shells = $state<ShellProfile[]>([]);
   platform = $state<PlatformInfo | null>(null);
   externalTools = $state<ExternalToolsStatus | null>(null);
@@ -206,10 +206,6 @@ class GraftStore {
       this.recentRepos = session.recentRepos ?? [];
       if (session.sidebarWidth) this.sidebarWidth = session.sidebarWidth;
       if (session.detailHeightRatio) this.detailHeightRatio = session.detailHeightRatio;
-      if (typeof session.bottomDrawerOpen === 'boolean') {
-        this.bottomDrawerOpen = session.bottomDrawerOpen;
-      }
-      if (session.bottomDrawerHeight) this.bottomDrawerHeight = session.bottomDrawerHeight;
 
       const u1 = await api.onCommandLog((entry) => {
         if (!entry.repoId) return;
@@ -218,7 +214,7 @@ class GraftStore {
           tab.commandLog = [...tab.commandLog.slice(-299), entry];
         }
         if (!entry.success && this.settings.showCommandLogOnError) {
-          this.bottomDrawerOpen = true;
+          this.detailTab = 'log';
         }
       });
 
@@ -987,17 +983,24 @@ class GraftStore {
 
   // ---- Milestone 3: Embedded Terminal, External Diff/Merge Tools & Conflicts ----
 
-  openBottomDrawer(targetTab?: 'terminal' | 'log'): void {
-    if (targetTab) {
-      this.bottomDrawerTab = targetTab;
-      this.bottomDrawerOpen = true;
-    } else {
-      this.bottomDrawerOpen = !this.bottomDrawerOpen;
+  setDetailTab(targetTab: DetailPanelTab): void {
+    if (this.activeTab && this.activeTab.viewMode !== 'history') {
+      this.activeTab.viewMode = 'history';
     }
-    if (this.bottomDrawerOpen && this.bottomDrawerTab === 'terminal' && this.activeTab) {
+    this.detailTab = targetTab;
+    if (targetTab === 'terminal' && this.activeTab) {
       this.ensureTerminalTab(this.activeTab);
     }
-    this.persistSession();
+  }
+
+  toggleTerminalTab(): void {
+    const tab = this.activeTab;
+    if (!tab) return;
+    if (tab.viewMode !== 'history' || this.detailTab !== 'terminal') {
+      this.setDetailTab('terminal');
+    } else {
+      this.detailTab = 'diff';
+    }
   }
 
   ensureTerminalTab(tab: RepoTabState): void {
@@ -1440,8 +1443,6 @@ class GraftStore {
       recentRepos: this.recentRepos,
       sidebarWidth: this.sidebarWidth,
       detailHeightRatio: this.detailHeightRatio,
-      bottomDrawerOpen: this.bottomDrawerOpen,
-      bottomDrawerHeight: this.bottomDrawerHeight,
     };
     await api.saveSession(session).catch(() => {});
   }

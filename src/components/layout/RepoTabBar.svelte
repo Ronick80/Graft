@@ -107,14 +107,16 @@
       <kbd class="text-[0.65rem]" style="color: var(--text-muted);">Ctrl+Shift+P</kbd>
     </button>
 
-    <button
-      class="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-[var(--bg-hover)]"
-      style="color: {graftStore.bottomDrawerOpen ? 'var(--accent)' : 'var(--text-secondary)'};"
-      title="Toggle Embedded Terminal & Git Log (Ctrl+`)"
-      onclick={() => graftStore.openBottomDrawer()}
-    >
-      <Terminal size={14} />
-    </button>
+    {#if graftStore.activeTab}
+      <button
+        class="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-[var(--bg-hover)]"
+        style="color: {graftStore.activeTab.viewMode === 'history' && graftStore.detailTab === 'terminal' ? 'var(--accent)' : 'var(--text-secondary)'};"
+        title="Toggle Embedded Terminal Tab (Ctrl+`)"
+        onclick={() => graftStore.toggleTerminalTab()}
+      >
+        <Terminal size={14} />
+      </button>
+    {/if}
 
     <button
       class="flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-[var(--bg-hover)]"
