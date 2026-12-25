@@ -2,6 +2,10 @@
 
 **Graft** is a modern, low-memory, cross-platform (Windows + Linux) desktop Git client built from scratch with **Tauri v2 (Rust)** and **Svelte 5 + TypeScript**. It shells out directly to your native `git` CLI for 100% Git feature fidelity.
 
+## Downloads
+
+Pre-built binaries for Windows (portable `.exe`, NSIS setup `.exe`, `.msi`) and Linux (`.AppImage`, `.deb`) are published automatically on [GitHub Releases](https://github.com/Ronick80/Graft/releases/latest).
+
 ## Highlights
 
 * **Multi-Repo Tabs & Git Extensions-Inspired UX:** Collapsible Refs/Stashes/Worktrees/Submodules sidebar, artificial **Working directory** and **Commit index** nodes right inside the commit graph, and compacted directory tree views across every file list.
@@ -48,6 +52,9 @@ npm run build:installer
 
 # Build release desktop installer (Windows NSIS/MSI or Linux AppImage/deb)
 npm run tauri build
+
+# Cut & publish a GitHub Release (syncs version, creates vX.Y.Z tag, pushes to trigger Release workflow)
+npm run release -- 0.2.0
 ```
 
 ## Configuration Paths

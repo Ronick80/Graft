@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "tauri": "tauri",
     "build:exe": "node scripts/build-exe.mjs",
-    "build:installer": "node scripts/build-exe.mjs --installer"
+    "build:installer": "node scripts/build-exe.mjs --installer",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@lucide/svelte": "^0.511.0",
