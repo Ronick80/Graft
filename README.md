@@ -38,6 +38,14 @@ npm run test
 # Run Rust integration tests against real temporary Git repositories
 cd src-tauri && cargo test
 
+# Build a standalone portable Windows executable (outputs release/Graft.exe)
+npm run build:exe
+# Or directly in PowerShell/CMD without npm.ps1:
+.\build-exe.cmd
+
+# Build standalone Graft.exe + Windows NSIS setup installer (.exe) in release/
+npm run build:installer
+
 # Build release desktop installer (Windows NSIS/MSI or Linux AppImage/deb)
 npm run tauri build
 ```

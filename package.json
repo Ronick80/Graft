@@ -10,7 +10,9 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:installer": "node scripts/build-exe.mjs --installer"
   },
   "dependencies": {
     "@lucide/svelte": "^0.511.0",
