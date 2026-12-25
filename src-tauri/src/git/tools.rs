@@ -327,6 +327,7 @@ pub fn launch_external_diff(
         success: true,
         stdout_preview: "Launched external diff tool".into(),
         stderr_preview: String::new(),
+        user_initiated: true,
     })
 }
 
@@ -392,5 +393,6 @@ pub fn launch_external_merge(
         success: true,
         stdout_preview: "Launched external merge tool".into(),
         stderr_preview: String::new(),
+        user_initiated: true,
     })
 }

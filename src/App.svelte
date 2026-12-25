@@ -300,6 +300,21 @@
         },
       }),
       commandRegistry.register({
+        id: 'dev.toggleDevMode',
+        title: 'Toggle Developer Mode (Developer Git Command Log)',
+        category: 'Developer',
+        scope: 'global',
+        run: () => graftStore.toggleDevMode(),
+      }),
+      commandRegistry.register({
+        id: 'view.openDevCommandLog',
+        title: 'Open Developer Git Command Log',
+        category: 'Developer',
+        scope: 'global',
+        when: () => graftStore.activeTab !== null,
+        run: () => graftStore.openDevCommandLog(),
+      }),
+      commandRegistry.register({
         id: 'view.openSettings',
         title: 'Open Settings & Appearance',
         category: 'General',

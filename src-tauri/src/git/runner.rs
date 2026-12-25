@@ -21,6 +21,7 @@ pub struct GitCommandLogEntry {
     pub success: bool,
     pub stdout_preview: String,
     pub stderr_preview: String,
+    pub user_initiated: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +102,7 @@ pub async fn run_git(
         success,
         stdout_preview: truncate_preview(&stdout, 600),
         stderr_preview: truncate_preview(&stderr, 1000),
+        user_initiated: false,
     };
 
     if !success {
@@ -151,6 +153,7 @@ pub async fn run_git_allow_failure(
         success,
         stdout_preview: truncate_preview(&stdout, 600),
         stderr_preview: truncate_preview(&stderr, 1000),
+        user_initiated: false,
     };
 
     Ok(GitOutput {

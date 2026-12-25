@@ -2,9 +2,11 @@
   import {
     Check,
     ChevronDown,
+    Code2,
     Copy,
     ExternalLink,
     FileDiff as FileDiffIcon,
+    GitCommitHorizontal,
     Minus,
     Plus,
     RotateCcw,
@@ -15,7 +17,7 @@
   } from '@lucide/svelte';
   import type { WorkingFileEntry } from '../../lib/ipc/client';
   import { graftStore, type RepoTabState } from '../../lib/stores/app.svelte';
-  import { formatAbsoluteTime } from '../../lib/utils/format';
+  import { formatAbsoluteTime, formatRelativeTime } from '../../lib/utils/format';
   import FileTreeList, { type DisplayFileItem } from '../common/FileTreeList.svelte';
   import GitCommandLog from '../terminal/GitCommandLog.svelte';
   import XtermPane from '../terminal/XtermPane.svelte';
@@ -64,6 +66,15 @@
       isBinary: f.isBinary,
     })),
   );
+  const commitStats = $derived.by(() => {
+    let additions = 0;
+    let deletions = 0;
+    for (const f of commitFiles) {
+      additions += f.additions;
+      deletions += f.deletions;
+    }
+    return { additions, deletions };
+  });
 
   const selectedSet = $derived(new Set(selectedPaths));
 
@@ -144,12 +155,27 @@
   class="flex h-full min-h-0 flex-1 flex-col overflow-hidden border-t"
   style="background: var(--bg-surface); border-color: var(--border-strong);"
 >
-  <!-- Git Extensions-style Detail Panel Tabs: Diff | Terminal | Git Command Log -->
+  <!-- Git Extensions-style Detail Panel Tabs: Commit | Diff | Terminal | Git Command Log -->
   <div
     class="flex h-8 shrink-0 items-center justify-between gap-2 border-b px-2 text-xs select-none"
     style="background: var(--bg-elevated); border-color: var(--border-subtle);"
   >
     <div class="flex h-full min-w-0 items-center gap-0.5">
+      <button
+        role="tab"
+        aria-selected={graftStore.detailTab === 'commit'}
+        class="flex h-full items-center gap-1.5 px-3 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+        style="
+          background: {graftStore.detailTab === 'commit' ? 'var(--bg-surface)' : 'transparent'};
+          color: {graftStore.detailTab === 'commit' ? 'var(--accent)' : 'var(--text-secondary)'};
+          border-bottom: 2px solid {graftStore.detailTab === 'commit' ? 'var(--accent)' : 'transparent'};
+        "
+        onclick={() => graftStore.setDetailTab('commit')}
+      >
+        <GitCommitHorizontal size={13} />
+        <span>Commit</span>
+      </button>
+
       <button
         role="tab"
         aria-selected={graftStore.detailTab === 'diff'}
@@ -200,6 +226,30 @@
           {tab.commandLog.length}
         </span>
       </button>
+
+      {#if graftStore.settings.devMode}
+        <button
+          role="tab"
+          aria-selected={graftStore.detailTab === 'dev-log'}
+          class="flex h-full items-center gap-1.5 px-3 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+          style="
+            background: {graftStore.detailTab === 'dev-log' ? 'var(--bg-surface)' : 'transparent'};
+            color: {graftStore.detailTab === 'dev-log' ? 'var(--accent)' : 'var(--text-secondary)'};
+            border-bottom: 2px solid {graftStore.detailTab === 'dev-log' ? 'var(--accent)' : 'transparent'};
+          "
+          title="Developer Git Command Log (all internal + user git commands)"
+          onclick={() => graftStore.setDetailTab('dev-log')}
+        >
+          <Code2 size={13} />
+          <span>Dev Git Log</span>
+          <span
+            class="rounded px-1 py-0.2 text-[0.65rem]"
+            style="background: var(--bg-canvas); color: var(--text-muted);"
+          >
+            {tab.devCommandLog.length}
+          </span>
+        </button>
+      {/if}
 
       <!-- Per-Repo Terminal Sub-Tabs -->
       {#if graftStore.detailTab === 'terminal'}
@@ -287,11 +337,12 @@
     </div>
 
     <div class="flex shrink-0 items-center gap-1">
-      {#if graftStore.detailTab === 'log'}
+      {#if graftStore.detailTab === 'log' || graftStore.detailTab === 'dev-log'}
         <button
           class="flex items-center gap-1 rounded px-2 py-0.5 text-[0.72rem] hover:bg-[var(--bg-hover)]"
           style="color: var(--text-secondary);"
-          onclick={() => graftStore.clearActiveCommandLog()}
+          onclick={() =>
+            graftStore.clearActiveCommandLog(graftStore.detailTab === 'dev-log' ? 'dev' : 'user')}
         >
           <Trash2 size={12} />
           <span>Clear</span>
@@ -302,7 +353,197 @@
 
   <!-- Tab Body -->
   <div class="relative flex min-h-0 flex-1 overflow-hidden">
-    {#if graftStore.detailTab === 'diff'}
+    {#if graftStore.detailTab === 'commit'}
+      <div class="min-h-0 flex-1 overflow-y-auto p-4 text-xs">
+        {#if synthetic !== null}
+          <div class="max-w-3xl space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span
+                  class="rounded px-2 py-0.5 text-[0.7rem] font-semibold"
+                  style="
+                    background: {synthetic === 'index' ? 'var(--success)' : 'var(--danger)'};
+                    color: var(--accent-contrast);
+                  "
+                >
+                  {synthetic === 'index' ? 'Staged' : 'Working Dir'}
+                </span>
+                <span class="text-sm font-semibold" style="color: var(--text-primary);">
+                  {synthetic === 'index' ? 'Commit Index (Staged Changes)' : 'Working Directory (Unstaged Changes)'}
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button
+                  class="flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-hover)]"
+                  style="color: var(--text-primary); border: 1px solid var(--border-strong);"
+                  onclick={() => graftStore.setDetailTab('diff')}
+                >
+                  <FileDiffIcon size={12} />
+                  <span>View Diff</span>
+                </button>
+                <button
+                  class="flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-hover)]"
+                  style="color: var(--accent); border: 1px solid var(--accent);"
+                  onclick={() => {
+                    tab.viewMode = 'changes';
+                    graftStore.refreshWorkingStatus(tab);
+                  }}
+                >
+                  <ExternalLink size={12} />
+                  <span>Open Commit View</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="grid grid-cols-[110px_1fr] gap-x-4 gap-y-1.5 rounded-md border p-3"
+              style="background: var(--bg-canvas); border-color: var(--border-subtle);"
+            >
+              <span style="color: var(--text-muted);">Branch</span>
+              <span class="font-mono" style="color: var(--text-primary);">
+                {tab.info.headRef ?? (tab.info.isDetached ? `Detached @ ${tab.info.headHash?.slice(0, 7) ?? ''}` : 'Unborn HEAD')}
+              </span>
+
+              <span style="color: var(--text-muted);">Staged files</span>
+              <span style="color: var(--success);">{tab.workingStatus?.staged.length ?? 0}</span>
+
+              <span style="color: var(--text-muted);">Unstaged files</span>
+              <span style="color: var(--warning);">{tab.workingStatus?.unstaged.length ?? 0}</span>
+
+              {#if (tab.workingStatus?.conflicted.length ?? 0) > 0}
+                <span style="color: var(--text-muted);">Conflicts</span>
+                <span style="color: var(--danger);">{tab.workingStatus?.conflicted.length ?? 0}</span>
+              {/if}
+            </div>
+          </div>
+        {:else if tab.loadingDetail && !tab.commitDetail}
+          <div style="color: var(--text-muted);">Loading commit details…</div>
+        {:else if !tab.commitDetail}
+          <div style="color: var(--text-muted);">
+            Select a commit in the graph to inspect commit information.
+          </div>
+        {:else}
+          {@const detail = tab.commitDetail}
+          {@const showCommitter =
+            detail.committerName !== detail.authorName ||
+            detail.committerEmail !== detail.authorEmail ||
+            Math.abs(detail.committerTime - detail.authorTime) > 60}
+          <div class="max-w-4xl space-y-4">
+            <!-- Metadata Grid (Git Extensions style) -->
+            <div
+              class="grid grid-cols-[100px_1fr] items-baseline gap-x-4 gap-y-1.5 border-b pb-3"
+              style="border-color: var(--border-subtle);"
+            >
+              <span style="color: var(--text-muted);">Author</span>
+              <span class="selectable" style="color: var(--text-primary);">
+                <span class="font-medium">{detail.authorName}</span>
+                {#if detail.authorEmail}
+                  <span style="color: var(--text-secondary);"> &lt;{detail.authorEmail}&gt;</span>
+                {/if}
+              </span>
+
+              <span style="color: var(--text-muted);">Date</span>
+              <span class="selectable" style="color: var(--text-secondary);">
+                {formatRelativeTime(detail.authorTime)} ({formatAbsoluteTime(detail.authorTime)})
+              </span>
+
+              {#if showCommitter}
+                <span style="color: var(--text-muted);">Committer</span>
+                <span class="selectable" style="color: var(--text-secondary);">
+                  <span>{detail.committerName}</span>
+                  {#if detail.committerEmail}
+                    <span> &lt;{detail.committerEmail}&gt;</span>
+                  {/if}
+                  <span class="ml-2" style="color: var(--text-muted);">
+                    {formatAbsoluteTime(detail.committerTime)}
+                  </span>
+                </span>
+              {/if}
+
+              <span style="color: var(--text-muted);">Commit hash</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <code
+                  class="selectable rounded px-1.5 py-0.5 font-mono text-[0.75rem]"
+                  style="background: var(--bg-canvas); color: var(--accent); border: 1px solid var(--border-subtle);"
+                >
+                  {detail.hash}
+                </code>
+                <button
+                  class="flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.72rem] hover:bg-[var(--bg-hover)]"
+                  style="color: var(--text-secondary); border: 1px solid var(--border-subtle);"
+                  title="Copy full commit SHA"
+                  onclick={() => copyHash(detail.hash)}
+                >
+                  {#if copiedHash}
+                    <Check size={11} style="color: var(--success);" />
+                    <span style="color: var(--success);">Copied</span>
+                  {:else}
+                    <Copy size={11} />
+                    <span>Copy</span>
+                  {/if}
+                </button>
+              </div>
+
+              {#if detail.parents.length > 0}
+                <span style="color: var(--text-muted);">
+                  {detail.parents.length === 1 ? 'Parent' : 'Parents'}
+                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  {#each detail.parents as p (p)}
+                    <button
+                      class="rounded px-1.5 py-0.5 font-mono text-[0.75rem] hover:bg-[var(--bg-hover)]"
+                      style="background: var(--bg-canvas); color: var(--accent); border: 1px solid var(--border-subtle);"
+                      title="Jump to parent {p}"
+                      onclick={() => graftStore.jumpToCommitHash(tab, p)}
+                    >
+                      {p.slice(0, 10)}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
+
+              <span style="color: var(--text-muted);">Changes</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span style="color: var(--text-secondary);">
+                  {detail.files.length} {detail.files.length === 1 ? 'file' : 'files'}
+                </span>
+                {#if commitStats.additions > 0}
+                  <span class="font-mono" style="color: var(--success);">+{commitStats.additions}</span>
+                {/if}
+                {#if commitStats.deletions > 0}
+                  <span class="font-mono" style="color: var(--danger);">-{commitStats.deletions}</span>
+                {/if}
+                <button
+                  class="ml-1 flex items-center gap-1 rounded px-2 py-0.5 text-[0.72rem] hover:bg-[var(--bg-hover)]"
+                  style="color: var(--accent); border: 1px solid var(--border-subtle);"
+                  onclick={() => graftStore.setDetailTab('diff')}
+                >
+                  <FileDiffIcon size={11} />
+                  <span>View Diff</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Full Commit Message -->
+            <div class="space-y-2">
+              <div
+                class="selectable text-sm font-semibold leading-snug"
+                style="color: var(--text-primary);"
+              >
+                {detail.subject}
+              </div>
+              {#if detail.body}
+                <pre
+                  class="selectable whitespace-pre-wrap font-sans text-xs leading-relaxed"
+                  style="color: var(--text-secondary);"
+                >{detail.body}</pre>
+              {/if}
+            </div>
+          </div>
+        {/if}
+      </div>
+    {:else if graftStore.detailTab === 'diff'}
       {#if synthetic !== null && syntheticArea !== null}
     <!-- Synthetic Working Directory / Commit Index Tree Inspector -->
     <div
@@ -450,73 +691,19 @@
       />
     {/if}
   {:else}
-    <!-- Regular Commit Detail Tree Inspector -->
+    <!-- Regular Commit Changed Files + Diff (commit metadata lives in the Commit tab) -->
     <div
       class="flex w-96 max-w-[44%] shrink-0 flex-col border-r"
       style="border-color: var(--border-subtle);"
     >
       {#if tab.loadingDetail && !tab.commitDetail}
-        <div class="p-4 text-xs" style="color: var(--text-muted);">Loading commit details…</div>
+        <div class="p-4 text-xs" style="color: var(--text-muted);">Loading changed files…</div>
       {:else if !tab.commitDetail}
         <div class="p-4 text-xs" style="color: var(--text-muted);">
-          Select a commit in the graph to inspect details and changed files.
+          Select a commit in the graph to inspect changed files and diffs.
         </div>
       {:else}
         {@const detail = tab.commitDetail}
-        <div
-          class="shrink-0 space-y-1.5 border-b p-3 text-xs"
-          style="border-color: var(--border-subtle);"
-        >
-          <div class="selectable font-semibold leading-snug" style="color: var(--text-primary);">
-            {detail.subject}
-          </div>
-          {#if detail.body}
-            <pre
-              class="selectable max-h-24 overflow-y-auto whitespace-pre-wrap font-sans text-[0.72rem] leading-relaxed"
-              style="color: var(--text-secondary);"
-            >{detail.body}</pre>
-          {/if}
-
-          <div class="flex items-center justify-between gap-2 pt-1 text-[0.72rem]">
-            <span class="truncate" style="color: var(--text-secondary);" title={detail.authorEmail}>
-              {detail.authorName}
-            </span>
-            <span class="shrink-0" style="color: var(--text-muted);">
-              {formatAbsoluteTime(detail.authorTime)}
-            </span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-1.5 text-[0.72rem]">
-            <button
-              class="flex items-center gap-1 rounded px-1.5 py-0.5 font-mono hover:bg-[var(--bg-hover)]"
-              style="background: var(--bg-canvas); color: var(--accent); border: 1px solid var(--border-subtle);"
-              title="Copy full commit SHA"
-              onclick={() => copyHash(detail.hash)}
-            >
-              <span>{detail.hash.slice(0, 10)}</span>
-              {#if copiedHash}
-                <Check size={11} style="color: var(--success);" />
-              {:else}
-                <Copy size={11} />
-              {/if}
-            </button>
-
-            {#if detail.parents.length > 0}
-              <span style="color: var(--text-muted);">Parents:</span>
-              {#each detail.parents as p (p)}
-                <button
-                  class="rounded px-1.5 py-0.5 font-mono hover:bg-[var(--bg-hover)]"
-                  style="background: var(--bg-canvas); color: var(--text-secondary);"
-                  title="Jump to parent {p}"
-                  onclick={() => graftStore.jumpToCommitHash(tab, p)}
-                >
-                  {p.slice(0, 7)}
-                </button>
-              {/each}
-            {/if}
-          </div>
-        </div>
-
         <div
           class="flex h-7 shrink-0 items-center justify-between border-b px-3 text-[0.72rem] font-medium select-none"
           style="background: var(--bg-elevated); border-color: var(--border-subtle); color: var(--text-muted);"
@@ -542,7 +729,11 @@
       {/if}
     {:else if graftStore.detailTab === 'log'}
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <GitCommandLog {tab} embedded={true} />
+        <GitCommandLog {tab} embedded={true} mode="user" />
+      </div>
+    {:else if graftStore.detailTab === 'dev-log'}
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <GitCommandLog {tab} embedded={true} mode="dev" />
       </div>
     {/if}
 

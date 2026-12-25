@@ -390,6 +390,7 @@ pub async fn run_operation_action(
         success,
         stdout_preview: stdout.trim().chars().take(600).collect(),
         stderr_preview: stderr.trim().chars().take(1000).collect(),
+        user_initiated: true,
     };
 
     if !success {

@@ -33,7 +33,7 @@ import {
   type ThemeDefinition,
 } from '../../styles/themes/builtin';
 
-export type DetailPanelTab = 'diff' | 'terminal' | 'log';
+export type DetailPanelTab = 'commit' | 'diff' | 'terminal' | 'log' | 'dev-log';
 
 export interface SelectedWorkingFile {
   entry: WorkingFileEntry;
@@ -85,6 +85,7 @@ export interface RepoTabState {
   activeTerminalId: string | null;
 
   commandLog: GitCommandLogEntry[];
+  devCommandLog: GitCommandLogEntry[];
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -99,6 +100,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   ignoreWhitespace: false,
   keymapPreset: 'modern',
   showCommandLogOnError: true,
+  devMode: false,
   defaultShell: null,
   externalDiffTool: null,
   externalMergeTool: null,
@@ -117,6 +119,7 @@ class GraftStore {
   sidebarWidth = $state(280);
   detailHeightRatio = $state(0.42);
   detailTab = $state<DetailPanelTab>('diff');
+  private lastNonTerminalDetailTab: DetailPanelTab = 'diff';
   shells = $state<ShellProfile[]>([]);
   platform = $state<PlatformInfo | null>(null);
   externalTools = $state<ExternalToolsStatus | null>(null);
@@ -211,10 +214,17 @@ class GraftStore {
         if (!entry.repoId) return;
         const tab = this.tabs.find((t) => t.info.id === entry.repoId);
         if (tab) {
-          tab.commandLog = [...tab.commandLog.slice(-299), entry];
+          tab.devCommandLog = [...tab.devCommandLog.slice(-399), entry];
+          if (entry.userInitiated) {
+            tab.commandLog = [...tab.commandLog.slice(-299), entry];
+          }
         }
         if (!entry.success && this.settings.showCommandLogOnError) {
-          this.detailTab = 'log';
+          if (entry.userInitiated) {
+            this.detailTab = 'log';
+          } else if (this.settings.devMode) {
+            this.detailTab = 'dev-log';
+          }
         }
       });
 
@@ -397,6 +407,7 @@ class GraftStore {
         terminals: [],
         activeTerminalId: null,
         commandLog: [],
+        devCommandLog: [],
       });
 
       this.tabs = [...this.tabs, tab];
@@ -410,7 +421,12 @@ class GraftStore {
       ].slice(0, 15);
 
       await this.persistSession();
-      tab.commandLog = await api.getCommandLog(info.id);
+      const [userLogs, devLogs] = await Promise.all([
+        api.getCommandLog(info.id, 'user'),
+        api.getCommandLog(info.id, 'dev'),
+      ]);
+      tab.commandLog = userLogs;
+      tab.devCommandLog = devLogs;
       await this.refreshRepo(tab);
     } catch (err) {
       this.reportError(err);
@@ -987,6 +1003,9 @@ class GraftStore {
     if (this.activeTab && this.activeTab.viewMode !== 'history') {
       this.activeTab.viewMode = 'history';
     }
+    if (targetTab !== 'terminal') {
+      this.lastNonTerminalDetailTab = targetTab;
+    }
     this.detailTab = targetTab;
     if (targetTab === 'terminal' && this.activeTab) {
       this.ensureTerminalTab(this.activeTab);
@@ -999,7 +1018,7 @@ class GraftStore {
     if (tab.viewMode !== 'history' || this.detailTab !== 'terminal') {
       this.setDetailTab('terminal');
     } else {
-      this.detailTab = 'diff';
+      this.detailTab = this.lastNonTerminalDetailTab;
     }
   }
 
@@ -1426,12 +1445,36 @@ class GraftStore {
     }
   }
 
-  async clearActiveCommandLog(): Promise<void> {
+  async toggleDevMode(): Promise<void> {
+    const next = !this.settings.devMode;
+    await this.updateSettings({ devMode: next });
+    if (!next && this.detailTab === 'dev-log') {
+      this.detailTab = 'diff';
+    }
+    this.notify(
+      next
+        ? 'Developer Mode enabled — Dev Git Log tab is now visible'
+        : 'Developer Mode disabled',
+    );
+  }
+
+  async openDevCommandLog(): Promise<void> {
+    if (!this.settings.devMode) {
+      await this.updateSettings({ devMode: true });
+    }
+    this.setDetailTab('dev-log');
+  }
+
+  async clearActiveCommandLog(scope: 'user' | 'dev' = 'user'): Promise<void> {
     const tab = this.activeTab;
     if (!tab) return;
-    tab.commandLog = [];
+    if (scope === 'dev') {
+      tab.devCommandLog = [];
+    } else {
+      tab.commandLog = [];
+    }
     if (isTauriRuntime()) {
-      await api.clearCommandLog(tab.info.id).catch(() => {});
+      await api.clearCommandLog(tab.info.id, scope).catch(() => {});
     }
   }
 

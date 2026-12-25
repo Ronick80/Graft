@@ -19,6 +19,26 @@ export function formatDuration(ms: number): string {
   return `${(ms / 1000).toFixed(2)}s`;
 }
 
+export function formatClockTime(epochMs: number): string {
+  if (!epochMs) return '';
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function quoteGitArg(arg: string): string {
+  if (arg === '') return '""';
+  if (/^[A-Za-z0-9_./:@+=,-]+$/.test(arg)) return arg;
+  return `"${arg.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, '\\n')}"`;
+}
+
+export function formatGitCommand(args: string[]): string {
+  if (args.length === 0) return 'git';
+  return `git ${args.map(quoteGitArg).join(' ')}`;
+}
+
 export function formatGitStatusLabel(status: string): { label: string; colorVar: string } {
   switch (status) {
     case 'A':

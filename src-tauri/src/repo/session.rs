@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::{watch, Mutex, RwLock};
 
-const MAX_COMMAND_LOG_ENTRIES: usize = 300;
+const MAX_USER_COMMAND_LOG_ENTRIES: usize = 300;
+const MAX_DEV_COMMAND_LOG_ENTRIES: usize = 400;
 
 pub struct RepoSession {
     pub id: String,
@@ -18,8 +19,10 @@ pub struct RepoSession {
     pub graph_rows: Arc<RwLock<Vec<GraphRow>>>,
     /// Cancellation sender for the active streaming `git log` process.
     pub graph_cancel: Mutex<Option<watch::Sender<bool>>>,
-    /// Per-repo bounded command log ring buffer.
-    pub command_log: Mutex<VecDeque<GitCommandLogEntry>>,
+    /// Per-repo bounded ring buffer for user-initiated Git commands.
+    pub user_command_log: Mutex<VecDeque<GitCommandLogEntry>>,
+    /// Per-repo bounded ring buffer for all Git commands (developer/plumbing + user).
+    pub dev_command_log: Mutex<VecDeque<GitCommandLogEntry>>,
     /// Serializes mutating git commands per repository to prevent index.lock races.
     pub write_lock: Mutex<()>,
     /// Lightweight `.git/` watcher automatically dropped when this session closes.
@@ -35,26 +38,44 @@ impl RepoSession {
             is_bare,
             graph_rows: Arc::new(RwLock::new(Vec::new())),
             graph_cancel: Mutex::new(None),
-            command_log: Mutex::new(VecDeque::with_capacity(MAX_COMMAND_LOG_ENTRIES)),
+            user_command_log: Mutex::new(VecDeque::with_capacity(MAX_USER_COMMAND_LOG_ENTRIES)),
+            dev_command_log: Mutex::new(VecDeque::with_capacity(MAX_DEV_COMMAND_LOG_ENTRIES)),
             write_lock: Mutex::new(()),
             watcher: Mutex::new(None),
         }
     }
 
     pub async fn push_log(&self, entry: GitCommandLogEntry) {
-        let mut log = self.command_log.lock().await;
-        if log.len() >= MAX_COMMAND_LOG_ENTRIES {
-            log.pop_front();
+        if entry.user_initiated {
+            let mut user_log = self.user_command_log.lock().await;
+            if user_log.len() >= MAX_USER_COMMAND_LOG_ENTRIES {
+                user_log.pop_front();
+            }
+            user_log.push_back(entry.clone());
         }
-        log.push_back(entry);
+        let mut dev_log = self.dev_command_log.lock().await;
+        if dev_log.len() >= MAX_DEV_COMMAND_LOG_ENTRIES {
+            dev_log.pop_front();
+        }
+        dev_log.push_back(entry);
     }
 
-    pub async fn get_logs(&self) -> Vec<GitCommandLogEntry> {
-        self.command_log.lock().await.iter().cloned().collect()
+    pub async fn get_logs(&self, scope: Option<&str>) -> Vec<GitCommandLogEntry> {
+        match scope {
+            Some("dev") => self.dev_command_log.lock().await.iter().cloned().collect(),
+            _ => self.user_command_log.lock().await.iter().cloned().collect(),
+        }
     }
 
-    pub async fn clear_logs(&self) {
-        self.command_log.lock().await.clear();
+    pub async fn clear_logs(&self, scope: Option<&str>) {
+        match scope {
+            Some("user") => self.user_command_log.lock().await.clear(),
+            Some("dev") => self.dev_command_log.lock().await.clear(),
+            _ => {
+                self.user_command_log.lock().await.clear();
+                self.dev_command_log.lock().await.clear();
+            }
+        }
     }
 
     /// Cancels any previous graph stream and registers a new cancellation watch receiver.

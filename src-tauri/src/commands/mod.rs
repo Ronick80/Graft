@@ -36,7 +36,20 @@ pub struct AppState {
     pub pty: PtyManager,
 }
 
-async fn record_log(app: &AppHandle, session: Option<&RepoSession>, entry: GitCommandLogEntry) {
+async fn record_log(app: &AppHandle, session: Option<&RepoSession>, mut entry: GitCommandLogEntry) {
+    entry.user_initiated = false;
+    if let Some(s) = session {
+        s.push_log(entry.clone()).await;
+    }
+    let _ = app.emit("git-cmd-log", &entry);
+}
+
+async fn record_user_log(
+    app: &AppHandle,
+    session: Option<&RepoSession>,
+    mut entry: GitCommandLogEntry,
+) {
+    entry.user_initiated = true;
     if let Some(s) = session {
         s.push_log(entry.clone()).await;
     }
@@ -362,7 +375,7 @@ pub async fn stage_files(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::stage_files(Some(&repo_id), &session.path, &paths).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -375,7 +388,7 @@ pub async fn stage_all(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::stage_all(Some(&repo_id), &session.path).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -389,7 +402,7 @@ pub async fn unstage_files(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::unstage_files(Some(&repo_id), &session.path, &paths).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -402,7 +415,7 @@ pub async fn unstage_all(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::unstage_all(Some(&repo_id), &session.path).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -419,7 +432,7 @@ pub async fn discard_files(
     let logs =
         ops::discard_files(Some(&repo_id), &session.path, &tracked_paths, &untracked_paths).await?;
     for l in logs {
-        record_log(&app, Some(&session), l).await;
+        record_user_log(&app, Some(&session), l).await;
     }
     Ok(())
 }
@@ -460,7 +473,7 @@ pub async fn apply_hunk_or_lines(
     )
     .await?;
     for l in logs {
-        record_log(&app, Some(&session), l).await;
+        record_user_log(&app, Some(&session), l).await;
     }
     Ok(())
 }
@@ -486,7 +499,7 @@ pub async fn create_commit(
         gpg_sign,
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -525,7 +538,7 @@ pub async fn checkout_ref(
         create_local_name.as_deref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -548,7 +561,7 @@ pub async fn create_branch(
         checkout,
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -563,7 +576,7 @@ pub async fn rename_branch(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::rename_branch(Some(&repo_id), &session.path, &old_name, &new_name).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -578,7 +591,7 @@ pub async fn delete_branch(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::delete_branch(Some(&repo_id), &session.path, &name, force).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -593,7 +606,7 @@ pub async fn merge_branch(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::merge_branch(Some(&repo_id), &session.path, &branch_name, no_ff).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -616,7 +629,7 @@ pub async fn create_tag(
         message.as_deref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -630,7 +643,7 @@ pub async fn delete_tag(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::delete_tag(Some(&repo_id), &session.path, &name).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -674,7 +687,7 @@ pub async fn add_remote(
     )
     .await?;
     for l in logs {
-        record_log(&app, Some(&session), l).await;
+        record_user_log(&app, Some(&session), l).await;
     }
     Ok(())
 }
@@ -701,7 +714,7 @@ pub async fn update_remote(
     )
     .await?;
     for l in logs {
-        record_log(&app, Some(&session), l).await;
+        record_user_log(&app, Some(&session), l).await;
     }
     Ok(())
 }
@@ -716,7 +729,7 @@ pub async fn remove_remote(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::remove_remote(Some(&repo_id), &session.path, &name).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -737,7 +750,7 @@ pub async fn set_branch_upstream(
         upstream.as_deref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -760,7 +773,7 @@ pub async fn fetch_remote(
         askpass.as_ref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -785,7 +798,7 @@ pub async fn pull_remote(
         askpass.as_ref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -814,7 +827,7 @@ pub async fn push_remote(
         askpass.as_ref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -828,7 +841,7 @@ pub async fn clone_repository(
     let askpass = AskpassEnv::start(app.clone(), state.askpass.clone()).await.ok();
     let dest_path = PathBuf::from(&destination);
     let log = ops::clone_repository(&url, &dest_path, askpass.as_ref()).await?;
-    record_log(&app, None, log).await;
+    record_user_log(&app, None, log).await;
     Ok(destination)
 }
 
@@ -840,7 +853,7 @@ pub async fn init_repository(
 ) -> GraftResult<String> {
     let target = PathBuf::from(&path);
     let log = ops::init_repository(&target, default_branch.as_deref()).await?;
-    record_log(&app, None, log).await;
+    record_user_log(&app, None, log).await;
     Ok(path)
 }
 
@@ -858,15 +871,20 @@ pub async fn respond_askpass(
 pub async fn get_command_log(
     state: State<'_, AppState>,
     repo_id: String,
+    scope: Option<String>,
 ) -> GraftResult<Vec<GitCommandLogEntry>> {
     let session = state.sessions.get(&repo_id).await?;
-    Ok(session.get_logs().await)
+    Ok(session.get_logs(scope.as_deref()).await)
 }
 
 #[tauri::command]
-pub async fn clear_command_log(state: State<'_, AppState>, repo_id: String) -> GraftResult<()> {
+pub async fn clear_command_log(
+    state: State<'_, AppState>,
+    repo_id: String,
+    scope: Option<String>,
+) -> GraftResult<()> {
     let session = state.sessions.get(&repo_id).await?;
-    session.clear_logs().await;
+    session.clear_logs(scope.as_deref()).await;
     Ok(())
 }
 
@@ -1063,7 +1081,7 @@ pub async fn launch_external_diff(
         settings.external_diff_tool.as_deref(),
         settings.custom_diff_command.as_deref(),
     )?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1083,7 +1101,7 @@ pub async fn launch_external_merge(
         settings.external_merge_tool.as_deref(),
         settings.custom_merge_command.as_deref(),
     )?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1117,7 +1135,7 @@ pub async fn apply_conflict_resolutions(
     )
     .await?
     {
-        record_log(&app, Some(&session), log).await;
+        record_user_log(&app, Some(&session), log).await;
     }
     Ok(())
 }
@@ -1136,7 +1154,7 @@ pub async fn resolve_conflict_whole_file(
         conflicts::resolve_conflict_whole_file(Some(&repo_id), &session.path, &path, &strategy)
             .await?;
     for l in logs {
-        record_log(&app, Some(&session), l).await;
+        record_user_log(&app, Some(&session), l).await;
     }
     Ok(())
 }
@@ -1152,7 +1170,7 @@ pub async fn run_operation_action(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = conflicts::run_operation_action(Some(&repo_id), &session.path, &kind, &action).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1195,7 +1213,7 @@ pub async fn execute_interactive_rebase(
         rebase_merges,
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1210,7 +1228,7 @@ pub async fn cherry_pick_commit(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::cherry_pick_commit(Some(&repo_id), &session.path, &hash, no_commit).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1225,7 +1243,7 @@ pub async fn revert_commit(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::revert_commit(Some(&repo_id), &session.path, &hash, no_commit).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1240,7 +1258,7 @@ pub async fn reset_to_commit(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = ops::reset_to_commit(Some(&repo_id), &session.path, &hash, &mode).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1277,7 +1295,7 @@ pub async fn create_stash(
         paths.as_deref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1292,7 +1310,7 @@ pub async fn apply_stash(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = extras::apply_stash(Some(&repo_id), &session.path, &ref_name, pop).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1306,7 +1324,7 @@ pub async fn drop_stash(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = extras::drop_stash(Some(&repo_id), &session.path, &ref_name).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1322,7 +1340,7 @@ pub async fn branch_from_stash(
     let _guard = session.write_lock.lock().await;
     let log =
         extras::branch_from_stash(Some(&repo_id), &session.path, &branch_name, &ref_name).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1359,7 +1377,7 @@ pub async fn add_worktree(
         start_point.as_deref(),
     )
     .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1374,7 +1392,7 @@ pub async fn remove_worktree(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = extras::remove_worktree(Some(&repo_id), &session.path, &path, force).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1387,7 +1405,7 @@ pub async fn prune_worktrees(
     let session = state.sessions.get(&repo_id).await?;
     let _guard = session.write_lock.lock().await;
     let log = extras::prune_worktrees(Some(&repo_id), &session.path).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1417,7 +1435,7 @@ pub async fn submodule_update(
     let log =
         extras::submodule_update(Some(&repo_id), &session.path, path.as_deref(), init, recursive)
             .await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 
@@ -1433,7 +1451,7 @@ pub async fn submodule_sync(
     let _guard = session.write_lock.lock().await;
     let log =
         extras::submodule_sync(Some(&repo_id), &session.path, path.as_deref(), recursive).await?;
-    record_log(&app, Some(&session), log).await;
+    record_user_log(&app, Some(&session), log).await;
     Ok(())
 }
 

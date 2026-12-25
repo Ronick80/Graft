@@ -153,6 +153,7 @@ pub async fn apply_patch_text(
         success,
         stdout_preview: stdout.trim().to_string(),
         stderr_preview: stderr.trim().to_string(),
+        user_initiated: true,
     };
 
     if !success {

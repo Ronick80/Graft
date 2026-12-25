@@ -14,6 +14,7 @@ export interface AppSettings {
   ignoreWhitespace: boolean;
   keymapPreset: 'modern' | 'git-extensions';
   showCommandLogOnError: boolean;
+  devMode: boolean;
   defaultShell: string | null;
   externalDiffTool: string | null;
   externalMergeTool: string | null;
@@ -400,6 +401,7 @@ export interface GitCommandLogEntry {
   success: boolean;
   stdoutPreview: string;
   stderrPreview: string;
+  userInitiated: boolean;
 }
 
 export function isTauriRuntime(): boolean {
@@ -761,8 +763,10 @@ export const api = {
   getReflog: (repoId: string, maxCount = 150) =>
     invoke<ReflogEntry[]>('get_reflog', { repoId, maxCount }),
 
-  getCommandLog: (repoId: string) => invoke<GitCommandLogEntry[]>('get_command_log', { repoId }),
-  clearCommandLog: (repoId: string) => invoke<void>('clear_command_log', { repoId }),
+  getCommandLog: (repoId: string, scope?: 'user' | 'dev') =>
+    invoke<GitCommandLogEntry[]>('get_command_log', { repoId, scope: scope ?? null }),
+  clearCommandLog: (repoId: string, scope?: 'user' | 'dev') =>
+    invoke<void>('clear_command_log', { repoId, scope: scope ?? null }),
   loadSettings: () => invoke<AppSettings>('load_settings'),
   saveSettings: (settings: AppSettings) => invoke<void>('save_settings', { settings }),
   loadSession: () => invoke<SessionState>('load_session'),

@@ -526,6 +526,7 @@ where
         success,
         stdout_preview: format!("Streamed {total_rows} commits"),
         stderr_preview: stderr_text.trim().to_string(),
+        user_initiated: false,
     };
 
     if cancelled {

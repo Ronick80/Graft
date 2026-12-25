@@ -210,6 +210,7 @@ pub async fn execute_interactive_rebase(
         success,
         stdout_preview: stdout.trim().chars().take(600).collect(),
         stderr_preview: stderr.trim().chars().take(1000).collect(),
+        user_initiated: true,
     };
 
     if !success {
