@@ -22,7 +22,7 @@
       class="flex h-7 w-7 shrink-0 items-center justify-center rounded transition-colors hover:bg-[var(--bg-hover)]"
       style="color: {graftStore.sidebarOpen ? 'var(--accent)' : 'var(--text-secondary)'};"
       title="Toggle Sidebar (Ctrl+B)"
-      onclick={() => (graftStore.sidebarOpen = !graftStore.sidebarOpen)}
+      onclick={() => graftStore.toggleSidebar()}
     >
       <PanelLeft size={15} />
     </button>

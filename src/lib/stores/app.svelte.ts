@@ -101,6 +101,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   keymapPreset: 'modern',
   showCommandLogOnError: true,
   devMode: false,
+  sidebarOpen: true,
   defaultShell: null,
   externalDiffTool: null,
   externalMergeTool: null,
@@ -193,6 +194,7 @@ class GraftStore {
       ]);
 
       this.settings = { ...DEFAULT_SETTINGS, ...loadedSettings };
+      this.sidebarOpen = this.settings.sidebarOpen;
       this.themes = [...BUILTIN_THEMES, ...customThemes];
       this.shells = detectedShells;
       this.platform = platformInfo;
@@ -1443,6 +1445,15 @@ class GraftStore {
     } catch (err) {
       this.reportError(err);
     }
+  }
+
+  async setSidebarOpen(open: boolean): Promise<void> {
+    this.sidebarOpen = open;
+    await this.updateSettings({ sidebarOpen: open });
+  }
+
+  async toggleSidebar(): Promise<void> {
+    await this.setSidebarOpen(!this.sidebarOpen);
   }
 
   async toggleDevMode(): Promise<void> {

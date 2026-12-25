@@ -135,7 +135,21 @@ function main() {
       );
       fs.writeFileSync(cargoTomlPath, updatedCargo);
 
-      runGit(['add', 'package.json', 'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml']);
+      const cargoLockPath = path.join(ROOT_DIR, 'src-tauri', 'Cargo.lock');
+      const filesToStage = ['package.json', 'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml'];
+      if (fs.existsSync(cargoLockPath)) {
+        const cargoLock = fs.readFileSync(cargoLockPath, 'utf8');
+        const updatedLock = cargoLock.replace(
+          /(name = "graft"\r?\nversion = ")[^"]+(")/,
+          `$1${version}$2`,
+        );
+        if (updatedLock !== cargoLock) {
+          fs.writeFileSync(cargoLockPath, updatedLock);
+          filesToStage.push('src-tauri/Cargo.lock');
+        }
+      }
+
+      runGit(['add', ...filesToStage]);
       runGit(['commit', '-m', `chore(release): ${tag}`]);
     }
   } else {

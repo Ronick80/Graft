@@ -212,12 +212,15 @@ fn test_config_store_roundtrip_and_custom_themes() {
 
     // Settings round-trip
     let mut settings = AppSettings::default();
+    assert!(settings.sidebar_open);
     settings.theme = "nord".into();
     settings.ui_zoom = 1.25;
+    settings.sidebar_open = false;
     store.save_settings(&settings).unwrap();
     let loaded = store.load_settings().unwrap();
     assert_eq!(loaded.theme, "nord");
     assert!((loaded.ui_zoom - 1.25).abs() < 0.001);
+    assert!(!loaded.sidebar_open);
 
     // Session round-trip
     let session = SessionState {

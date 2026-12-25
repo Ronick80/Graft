@@ -15,6 +15,7 @@ export interface AppSettings {
   keymapPreset: 'modern' | 'git-extensions';
   showCommandLogOnError: boolean;
   devMode: boolean;
+  sidebarOpen: boolean;
   defaultShell: string | null;
   externalDiffTool: string | null;
   externalMergeTool: string | null;

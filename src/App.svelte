@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import pkg from '../package.json';
   import {
     AlertCircle,
     Clock,
@@ -260,9 +261,7 @@
         category: 'View',
         scope: 'global',
         defaultBinding: 'ctrl+b',
-        run: () => {
-          graftStore.sidebarOpen = !graftStore.sidebarOpen;
-        },
+        run: () => graftStore.toggleSidebar(),
       }),
       commandRegistry.register({
         id: 'view.toggleTerminal',
@@ -672,7 +671,7 @@
       >
         {Math.round(graftStore.settings.uiZoom * 100)}%
       </button>
-      <span>Graft v0.1.0</span>
+      <span>Graft v{pkg.version}</span>
     </div>
   </footer>
 
