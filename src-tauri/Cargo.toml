@@ -1,6 +1,6 @@
 [package]
 name = "graft"
-version = "0.1.0"
+version = "0.2.0"
 description = "Graft — modern, low-memory, cross-platform Git client"
 authors = ["Graft Contributors"]
 edition = "2021"
